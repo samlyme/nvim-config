@@ -1,14 +1,28 @@
-
-
 -- Basic Settings
 vim.opt.number = true -- Line numbers
 vim.opt.relativenumber = true -- Relative line numbers
 vim.opt.cursorline = true -- Highlight current line
-vim.opt.scrolloff = 10 -- Keep 10 lines above/below cursor
-vim.opt.sidescrolloff = 8 -- Keep 8 columns left/right of cursor
 vim.opt.wrap = false -- Don't wrap lines
 vim.opt.cmdheight = 1 -- Command line height
 vim.opt.spelllang = { "en" } -- Set language for spellchecking
+
+-- Scrolloff, some reason a whole ordeal
+local scrolloff = 10 -- use a variable because it is used later for camera hack
+vim.opt.scrolloff = scrolloff -- Keep 10 lines above/below cursor
+vim.opt.sidescrolloff = 8 -- Keep 8 columns left/right of cursor
+
+require("scrollEOF").setup({
+  -- The pattern used for the internal autocmd to determine
+  -- where to run scrollEOF. See https://neovim.io/doc/user/autocmd.html#autocmd-pattern
+  pattern = '*',
+  -- Whether or not scrollEOF should be enabled in insert mode
+  insert_mode = true,
+  -- Whether or not scrollEOF should be enabled in floating windows
+  floating = true,
+  -- List of filetypes to disable scrollEOF for.
+  disabled_filetypes = { 'terminal' },
+  -- List of modes to disable scrollEOF for. see https://neovim.io/doc/user/builtin.html#mode()
+})
 
 -- tabs 
 vim.opt.tabstop = 2 -- Tab width
@@ -40,6 +54,7 @@ vim.opt.wildmode = "longest:full,full" -- command mode completion menu
 vim.opt.wildignorecase = true -- ignore case for tab complete in commands
 
 -- Keymap
+vim.g.mapleader = " "
 vim.opt.backspace = "indent,eol,start"
 vim.keymap.set("i", "<M-BS>", "<C-w>", { noremap = true }) -- macOS-like opt+backspace
 vim.keymap.set("n", "G", "Gzz", { noremap = true }) -- when jumping to EOF, center view
@@ -49,6 +64,38 @@ vim.keymap.set("n", "<Esc>",
     vim.cmd("nohlsearch")
   end
 ) -- spam Esc to clear search buffer
+
+-- janky ass camera implementation lmaoo, using this way instead of 
+-- scrolloff trick for vscode integration. If only the scrolloff, or
+-- even normal rebind worked.
+local camera_mode = false
+local movements = {"j", "k", "n", "N", "G", "<C-o>", "<C-i>"}
+vim.keymap.set('n', '<leader>z', function()
+  camera_mode = not camera_mode
+
+  if camera_mode then
+    -- Center the cursor
+    vim.cmd("normal! M")
+    
+    -- Temporarily remap movement keys to auto-center
+    -- `gg` is not needed for obvious reasons
+    for index, value in ipairs(movements) do
+      vim.keymap.set("n", value, function()
+        local cmd = vim.keycode(value)
+        vim.cmd("silent! normal! " .. cmd)
+        vim.api.nvim_feedkeys("zz", "m", false)
+        -- for unknown reasons, this still does not work with VScode for 
+        -- <C-o> and <C-i>. But alas, good enough.
+      end)
+    end
+  else
+    -- Safely delete the temporary mappings to restore normal behavior
+    -- We use pcall (protected call) so it doesn't throw an error if the map doesn't exist
+    for index, value in ipairs(movements) do
+      pcall(vim.keymap.del, "n", value)
+    end
+  end
+end, { desc = "Toggle scrolloff camera mode" })
 
 -- Cursor Settings
 vim.opt.guicursor = {
