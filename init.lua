@@ -69,23 +69,33 @@ vim.keymap.set("n", "<Esc>",
 -- scrolloff trick for vscode integration. If only the scrolloff, or
 -- even normal rebind worked.
 local camera_mode = false
-local movements = {"j", "k", "n", "N", "G", "<C-o>", "<C-i>"}
+-- <C-o> and <C-i> are too much of a hassle. not worth fr. 
+-- i can live with them not being "perfect".
+local movements = {"j", "k", "n", "N", "G"} 
+local saved_maps = {} -- safely restore to previous binding, some redundancy
 vim.keymap.set('n', '<leader>z', function()
   camera_mode = not camera_mode
 
   if camera_mode then
     -- Center the cursor
     vim.cmd("normal! M")
+    vim.cmd("normal! 0")
     
     -- Temporarily remap movement keys to auto-center
     -- `gg` is not needed for obvious reasons
     for index, value in ipairs(movements) do
+      saved_maps[value] = vim.fn.maparg(key, 'n', false, true)
+
       vim.keymap.set("n", value, function()
         local cmd = vim.keycode(value)
         vim.cmd("silent! normal! " .. cmd)
-        vim.api.nvim_feedkeys("zz", "m", false)
-        -- for unknown reasons, this still does not work with VScode for 
-        -- <C-o> and <C-i>. But alas, good enough.
+        if vim.g.vscode then -- let vscode catch up.
+          vim.defer_fn(function()
+            vim.api.nvim_feedkeys("zz", "m", false)
+          end, 10)
+        else
+          vim.api.nvim_feedkeys("zz", "m", false)
+        end
       end)
     end
   else
@@ -93,7 +103,12 @@ vim.keymap.set('n', '<leader>z', function()
     -- We use pcall (protected call) so it doesn't throw an error if the map doesn't exist
     for index, value in ipairs(movements) do
       pcall(vim.keymap.del, "n", value)
+      local old_map = saved_maps[value]
+      if old_map and not vim.tbl_isempty(old_map) then
+        vim.fn.mapset("n", false, old_map)
+      end
     end
+    saved_maps = {}
   end
 end, { desc = "Toggle scrolloff camera mode" })
 
