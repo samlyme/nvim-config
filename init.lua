@@ -36,6 +36,10 @@ vim.opt.smartcase = true -- Case-sensitive if uppercase in search
 vim.opt.hlsearch = true  -- show highlight
 vim.opt.incsearch = true -- Show matches as you type
 
+-- Search and replace 
+-- Select text, press Ctrl+d, type replacement, press Esc. Then press . to repeat.
+vim.keymap.set("v", "<C-d>", [["zy/\V<C-R>=escape(@z, '/\')<CR><CR>cgn]], { desc = "Replace next occurrence" })
+
 -- colors, visuals
 vim.opt.termguicolors = true
 vim.cmd.colorscheme("unokai")
